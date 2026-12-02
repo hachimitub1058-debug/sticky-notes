@@ -1,6 +1,6 @@
-import { COLORS, uid } from './schema.js';
+import { COLORS, uid, SIZE, clampSize } from './schema.js';
 import * as S from './store.js';
-import { createNoteEl, syncNoteEl, NOTE_W, NOTE_H } from './note.js';
+import { createNoteEl, syncNoteEl } from './note.js';
 import { initDrag } from './drag.js';
 import { exportJSON, parseImport, applyImport } from './io.js';
 
@@ -14,7 +14,8 @@ const els = new Map();
 let selectedId = null;
 let firstRender = true;
 let pendingFocus = null; // {id, item?, caret?}
-let liveView = { ...store.get().view };
+let liveView = { ...S.activeBoard(store.get()).view, scale: 1 };
+let renderedBoard = null;
 
 /* ---------- ユーティリティ ---------- */
 function toast(msg, action) {
@@ -32,10 +33,14 @@ function toast(msg, action) {
   $('#toasts').append(t);
   setTimeout(() => t.remove(), action ? 7000 : 4000);
 }
-function ask(title, body, buttons) {
+function ask(title, body, buttons, input = null) {
   const dlg = $('#dlg');
   $('#dlg-title').textContent = title;
   $('#dlg-body').textContent = body;
+  $('#dlg-body').hidden = !body;
+  const inp = $('#dlg-input');
+  inp.hidden = !input;
+  if (input) { inp.value = input.value; inp.setAttribute('aria-label', input.label); inp.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); box.querySelector('.primary')?.click(); } }; }
   const box = $('#dlg-actions');
   box.replaceChildren();
   return new Promise((resolve) => {
@@ -49,6 +54,7 @@ function ask(title, body, buttons) {
     dlg.onclose = () => resolve(dlg.returnValue || null);
     dlg.returnValue = '';
     dlg.showModal();
+    if (input) { inp.focus(); inp.select(); }
   });
 }
 const st = () => store.get();
@@ -68,21 +74,23 @@ function applyView() {
 function setView(x, y, commit) {
   liveView = { x, y, scale: 1 };
   applyView();
-  if (commit) setState({ ...st(), view: liveView });
+  if (commit) setState(S.setBoardView(st(), liveView));
 }
 
 /* ---------- 選択ツールバー ---------- */
 function positionSelbar() {
   const n = selectedId && getNote(selectedId);
-  if (!n || n.deletedAt != null) { selbar.hidden = true; return; }
+  if (!n || n.deletedAt != null || n.boardId !== st().activeBoard) { selbar.hidden = true; return; }
   const el = els.get(n.id);
   const lx = el ? parseFloat(el.style.getPropertyValue('--x')) : n.x;
   const ly = el ? parseFloat(el.style.getPropertyValue('--y')) : n.y;
   selbar.hidden = false;
   const w = selbar.offsetWidth || 260, h = selbar.offsetHeight || 52;
-  let x = lx + liveView.x + NOTE_W / 2 - w / 2;
+  const nh = el ? parseFloat(el.style.getPropertyValue('--h')) : n.h;
+  const nw = el ? parseFloat(el.style.getPropertyValue('--w')) : n.w;
+  let x = lx + liveView.x + nw / 2 - w / 2;
   let y = ly + liveView.y - h - 10;
-  if (y < 70) y = ly + liveView.y + NOTE_H + 10; // 画面上端では下に出す
+  if (y < 70) y = ly + liveView.y + nh + 10; // 画面上端では下に出す
   x = Math.max(8, Math.min(innerWidth - w - 8, x));
   y = Math.max(8, Math.min(innerHeight - h - 8, y));
   selbar.style.left = x + 'px';
@@ -120,10 +128,18 @@ function renderSwatches() {
 
 /* ---------- 描画 ---------- */
 function render(state) {
-  const live = S.liveNotes(state);
+  if (state.activeBoard !== renderedBoard) { // ボード切替: 即座に入れ替え(アニメなし)
+    const switching = renderedBoard !== null;
+    renderedBoard = state.activeBoard;
+    board.replaceChildren(); els.clear();
+    if (switching) { selectedId = null; firstRender = true; }
+    liveView = { ...S.activeBoard(state).view, scale: 1 };
+    applyView();
+  }
+  const live = S.boardNotes(state);
   const seen = new Set();
   state.notes.forEach((n, z) => {
-    if (n.deletedAt != null) return;
+    if (n.deletedAt != null || n.boardId !== state.activeBoard) return;
     seen.add(n.id);
     let el = els.get(n.id);
     if (!el) {
@@ -155,6 +171,7 @@ function render(state) {
 
   firstRender = false;
   $('#empty').hidden = live.length > 0;
+  $('#board-name').textContent = S.activeBoard(state).name;
   $('#empty-sub').textContent = S.trashedNotes(state).length ? 'ゴミ箱から復元することもできます。' : 'ボードのどこにでも自由に貼れます。';
   const tn = S.trashedNotes(state).length;
   $('#trash-badge').hidden = !tn; $('#trash-badge').textContent = String(tn);
@@ -180,9 +197,9 @@ function render(state) {
 /* ---------- ふせん操作 ---------- */
 function newNote(partial = {}) {
   const s = st();
-  let x = Math.round(innerWidth / 2 - liveView.x - NOTE_W / 2);
-  let y = Math.round(innerHeight / 2 - liveView.y - NOTE_H / 2);
-  const live = S.liveNotes(s);
+  let x = Math.round(innerWidth / 2 - liveView.x - SIZE.defW / 2);
+  let y = Math.round(innerHeight / 2 - liveView.y - SIZE.defH / 2);
+  const live = S.boardNotes(s);
   while (live.some((n) => Math.abs(n.x - x) < 12 && Math.abs(n.y - y) < 12)) { x += 24; y += 24; } // カスケード
   const r = S.addNote(s, { x, y, ...partial });
   pendingFocus = { id: r.note.id };
@@ -200,7 +217,7 @@ function ensureVisible(id) {
   const n = getNote(id);
   const vv = window.visualViewport;
   if (!n || !vv) return;
-  const bottom = n.y + NOTE_H + liveView.y + 16;
+  const bottom = n.y + n.h + liveView.y + 16;
   const limit = vv.height - 8;
   if (bottom > limit) setView(liveView.x, liveView.y - (bottom - limit), true);
   const top = n.y + liveView.y;
@@ -220,6 +237,13 @@ initDrag(viewport, {
     positionSelbar();
   },
   commitMove: (id, x, y) => setState(S.moveNote(st(), id, Math.round(x), Math.round(y))),
+  liveResize(id, w, h) {
+    const el = els.get(id), c = clampSize(w, h);
+    el.style.setProperty('--w', c.w + 'px');
+    el.style.setProperty('--h', c.h + 'px');
+    positionSelbar();
+  },
+  commitResize: (id, w, h) => setState(S.resizeNote(st(), id, w, h)),
   focusBody(id) { pendingFocus = { id, caret: 'end' }; render(st()); },
 });
 
@@ -335,8 +359,31 @@ $('#scrim').addEventListener('click', closeTrash);
 
 /* ---------- メニュー / 書き出し / 読み込み / 全体表示 ---------- */
 const menu = $('#menu'), menuBtn = $('[data-act="menu"]');
+const bmenu = $('#board-menu'), bBtn = $('#board-btn');
 const setMenu = (open) => { menu.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); };
-document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !e.target.closest('#menu, [data-act="menu"]')) setMenu(false); });
+function renderBoardMenu() {
+  bmenu.replaceChildren();
+  for (const b of st().boards) {
+    const it = document.createElement('button');
+    it.type = 'button'; it.setAttribute('role', 'menuitem'); it.dataset.act = 'board-switch'; it.dataset.id = b.id;
+    it.textContent = b.name;
+    if (b.id === st().activeBoard) it.setAttribute('aria-current', 'true');
+    bmenu.append(it);
+  }
+  bmenu.append(document.createElement('hr'));
+  const add = [['board-new', '＋ 新しいボード'], ['board-rename', 'このボードの名前を変更'], ['board-delete', 'このボードを削除']];
+  for (const [act, label] of add) {
+    const it = document.createElement('button');
+    it.type = 'button'; it.setAttribute('role', 'menuitem'); it.dataset.act = act; it.textContent = label;
+    if (act === 'board-delete') { it.className = 'danger'; it.disabled = st().boards.length <= 1; }
+    bmenu.append(it);
+  }
+}
+const setBoardMenu = (open) => { if (open) renderBoardMenu(); bmenu.hidden = !open; bBtn.setAttribute('aria-expanded', String(open)); };
+document.addEventListener('pointerdown', (e) => {
+  if (!menu.hidden && !e.target.closest('#menu, [data-act="menu"]')) setMenu(false);
+  if (!bmenu.hidden && !e.target.closest('#board-menu, #board-btn')) setBoardMenu(false);
+});
 
 function download() {
   const blob = new Blob([exportJSON(st())], { type: 'application/json' });
@@ -369,10 +416,10 @@ $('#file').addEventListener('change', async (e) => {
   }
 });
 function fit() {
-  const live = S.liveNotes(st());
+  const live = S.boardNotes(st());
   if (!live.length) return setView(0, 0, true);
-  const minX = Math.min(...live.map((n) => n.x)), maxX = Math.max(...live.map((n) => n.x)) + NOTE_W;
-  const minY = Math.min(...live.map((n) => n.y)), maxY = Math.max(...live.map((n) => n.y)) + NOTE_H;
+  const minX = Math.min(...live.map((n) => n.x)), maxX = Math.max(...live.map((n) => n.x + n.w));
+  const minY = Math.min(...live.map((n) => n.y)), maxY = Math.max(...live.map((n) => n.y + n.h));
   setView(Math.round(innerWidth / 2 - (minX + maxX) / 2), Math.round(innerHeight / 2 - (minY + maxY) / 2), true);
 }
 
@@ -382,7 +429,39 @@ document.addEventListener('click', async (e) => {
   if (!b) return;
   const act = b.dataset.act;
   if (act !== 'menu') setMenu(false);
+  if (act !== 'board-menu') setBoardMenu(false);
   switch (act) {
+    case 'board-menu': setMenu(false); setBoardMenu(bmenu.hidden); break;
+    case 'board-switch': setState(S.switchBoard(st(), b.dataset.id)); break;
+    case 'board-new': {
+      const name = await ask('新しいボード', '', [{ label: 'キャンセル', value: 'no' }, { label: '作成', value: 'ok', primary: true }],
+        { value: `ボード${st().boards.length + 1}`, label: 'ボード名' });
+      if (name === 'ok') {
+        const r = S.addBoard(st(), $('#dlg-input').value);
+        if (!r.board) return toast('ボードは最大30個までです');
+        setState(r.state);
+      }
+      break;
+    }
+    case 'board-rename': {
+      const cur = S.activeBoard(st());
+      const v = await ask('ボード名を変更', '', [{ label: 'キャンセル', value: 'no' }, { label: '保存', value: 'ok', primary: true }],
+        { value: cur.name, label: 'ボード名' });
+      if (v === 'ok') setState(S.renameBoard(st(), cur.id, $('#dlg-input').value));
+      break;
+    }
+    case 'board-delete': {
+      const cur = S.activeBoard(st());
+      if (st().boards.length <= 1) break;
+      const n = S.boardNotes(st()).length;
+      const v = await ask(`「${cur.name}」を削除しますか?`, n ? `中のふせん(${n}枚)はゴミ箱に移動します。` : 'このボードは空です。', [
+        { label: 'キャンセル', value: 'no' }, { label: '削除', value: 'yes', primary: true }]);
+      if (v === 'yes') {
+        setState(S.deleteBoard(st(), cur.id));
+        if (n) toast(`ふせん${n}枚をゴミ箱に移動しました`);
+      }
+      break;
+    }
     case 'new': newNote(); break;
     case 'fit': fit(); break;
     case 'trash': openTrash(); break;
@@ -419,6 +498,7 @@ document.addEventListener('keydown', (e) => {
   const typing = e.target.matches?.('textarea, input, [contenteditable="true"]');
   if (e.key === 'Escape') {
     if (!drawer.hidden) return closeTrash();
+    if (!bmenu.hidden) return setBoardMenu(false);
     if (!menu.hidden) return setMenu(false);
     if (typing) return e.target.blur();
     return select(null);
@@ -437,7 +517,7 @@ store.onError(() => {
 });
 addEventListener('pagehide', () => store.flush());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') store.flush(); });
-addEventListener('storage', (e) => { if (e.key === S.KEY) { store.reload(); liveView = { ...st().view }; applyView(); } });
+addEventListener('storage', (e) => { if (e.key === S.KEY) { store.reload(); renderedBoard = null; render(st()); } });
 
 /* ---------- 起動 ---------- */
 store.subscribe(render);

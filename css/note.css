@@ -1,6 +1,6 @@
 /* 外側ラッパ=位置 / 内側 .paper=傾き・見た目 */
 .note {
-  position: absolute; left: 0; top: 0; width: 232px; height: 216px;
+  position: absolute; left: 0; top: 0; width: var(--w, 180px); height: var(--h, 160px);
   transform: translate3d(var(--x), var(--y), 0);
   outline: none;
 }
@@ -29,6 +29,17 @@
 @keyframes pop { from { opacity: 0; transform: translate3d(var(--x), var(--y), 0) scale(.8); } }
 @keyframes leave { to { opacity: 0; transform: translate3d(var(--x), var(--y), 0) scale(.85); } }
 
+.resize {
+  position: absolute; right: 0; bottom: 0; width: 28px; height: 28px; cursor: nwse-resize; touch-action: none;
+  border-radius: 0 0 var(--radius) 0; color: color-mix(in srgb, var(--fg) 40%, transparent);
+}
+.resize::after {
+  content: ""; position: absolute; right: 5px; bottom: 5px; width: 11px; height: 11px;
+  background: linear-gradient(135deg, transparent 0 45%, currentColor 45% 55%, transparent 55% 70%, currentColor 70% 80%, transparent 80%);
+  opacity: .7;
+}
+.resize:hover::after { opacity: 1; }
+.note.resizing .paper { box-shadow: var(--shadow-lift), 0 0 0 2px var(--focus); transition: box-shadow var(--t-fast); }
 .grip {
   flex: none; height: 30px; display: flex; align-items: center; justify-content: center;
   cursor: grab; touch-action: none; border-radius: var(--radius) var(--radius) 0 0;
@@ -38,7 +49,7 @@
 .grip::before { content: ""; width: 34px; height: 4px; border-radius: 2px; background: currentColor; opacity: .55; }
 .grip:hover::before { opacity: .9; }
 
-.body { flex: 1; min-height: 0; padding: 2px 14px 12px; display: flex; flex-direction: column; }
+.body { flex: 1; min-height: 0; padding: 2px 12px 22px; display: flex; flex-direction: column; }
 .note textarea, .note .item input[type="text"] {
   width: 100%; border: 0; background: transparent; color: inherit; font: inherit; line-height: 1.6;
   resize: none; outline: none; padding: 0; margin: 0;

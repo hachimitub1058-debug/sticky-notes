@@ -1,6 +1,4 @@
 // 付箋1枚のDOM生成と同期(本文は常に textContent / value で扱い、innerHTML は使わない)
-export const NOTE_W = 232;
-export const NOTE_H = 216;
 
 const hash = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
 export const rotationOf = (id) => ((hash(id) % 241) / 100 - 1.2).toFixed(2) + 'deg'; // ±1.2°
@@ -21,7 +19,10 @@ export function createNoteEl(note) {
   grip.title = 'つかんで移動';
   const body = document.createElement('div');
   body.className = 'body';
-  paper.append(grip, body);
+  const rz = document.createElement('div');
+  rz.className = 'resize';
+  rz.title = 'ドラッグで大きさを変更';
+  paper.append(grip, body, rz);
   el.append(paper);
   return el;
 }
@@ -34,6 +35,8 @@ const firstLine = (note) => {
 export function syncNoteEl(el, note, z) {
   el.style.setProperty('--x', note.x + 'px');
   el.style.setProperty('--y', note.y + 'px');
+  el.style.setProperty('--w', note.w + 'px');
+  el.style.setProperty('--h', note.h + 'px');
   el.style.zIndex = String(z + 1);
   el.dataset.color = note.color;
   el.setAttribute('aria-label', firstLine(note) || '空のふせん');

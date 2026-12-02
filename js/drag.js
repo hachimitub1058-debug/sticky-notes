@@ -6,6 +6,7 @@ export function initDrag(viewport, api) {
   const pointers = new Map(); // 背景パン用
   let pan = null;
   let drag = null;
+  let rs = null;
 
   viewport.addEventListener('pointerdown', (e) => {
     if (e.button > 0 && e.pointerType === 'mouse') return;
@@ -14,6 +15,12 @@ export function initDrag(viewport, api) {
       const id = noteEl.dataset.id;
       api.select(id);
       api.front(id);
+      if (e.target.closest('.resize')) { // 右下の角でサイズ変更
+        const n = api.getNote(id);
+        rs = { id, el: noteEl, h: e.target.closest('.resize'), pid: e.pointerId, sx: e.clientX, sy: e.clientY, ow: n.w, oh: n.h, moved: false };
+        try { rs.h.setPointerCapture(e.pointerId); } catch { /* 合成イベント等は無視 */ }
+        return;
+      }
       if (e.target.closest('.grip')) {
         const n = api.getNote(id);
         drag = { id, el: noteEl, grip: e.target.closest('.grip'), pid: e.pointerId, sx: e.clientX, sy: e.clientY, ox: n.x, oy: n.y, moved: false };
@@ -31,6 +38,13 @@ export function initDrag(viewport, api) {
   });
 
   viewport.addEventListener('pointermove', (e) => {
+    if (rs && e.pointerId === rs.pid) {
+      const dx = e.clientX - rs.sx, dy = e.clientY - rs.sy;
+      if (!rs.moved && Math.hypot(dx, dy) < THRESHOLD) return;
+      if (!rs.moved) { rs.moved = true; rs.el.classList.add('resizing'); }
+      api.liveResize(rs.id, rs.ow + dx, rs.oh + dy);
+      return;
+    }
     if (drag && e.pointerId === drag.pid) {
       const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
       if (!drag.moved && Math.hypot(dx, dy) < THRESHOLD) return;
@@ -51,6 +65,12 @@ export function initDrag(viewport, api) {
   });
 
   const end = (e) => {
+    if (rs && e.pointerId === rs.pid) {
+      const r = rs; rs = null;
+      r.el.classList.remove('resizing');
+      if (r.moved) api.commitResize(r.id, e.type === 'pointerup' ? r.ow + (e.clientX - r.sx) : r.ow, e.type === 'pointerup' ? r.oh + (e.clientY - r.sy) : r.oh);
+      return;
+    }
     if (drag && e.pointerId === drag.pid) {
       const d = drag; drag = null;
       d.el.classList.remove('dragging');
@@ -94,6 +114,14 @@ export function initDrag(viewport, api) {
   viewport.addEventListener('keydown', (e) => {
     if (!e.target.classList?.contains('note')) return;
     const step = e.shiftKey ? 40 : 8;
+    if (e.altKey) { // Alt+矢印でサイズ変更
+      const s = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+      if (!s) return;
+      e.preventDefault();
+      const n = api.getNote(e.target.dataset.id);
+      if (n) api.commitResize(n.id, n.w + s[0], n.h + s[1]);
+      return;
+    }
     const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
     if (!d) return;
     e.preventDefault();

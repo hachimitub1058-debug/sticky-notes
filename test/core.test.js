@@ -101,3 +101,97 @@ test('store: quota error is reported', () => {
   store.flush();
   assert.ok(err);
 });
+
+// ---- v2: ボード・サイズ ----
+test('resize is clamped to min/max', () => {
+  let s = defaultState();
+  const a = S.addNote(s, { x: 0, y: 0 }); s = a.state;
+  assert.equal(a.note.w, 180); assert.equal(a.note.h, 160);
+  s = S.resizeNote(s, a.note.id, 10, 10);
+  assert.deepEqual([s.notes[0].w, s.notes[0].h], [120, 96]);
+  s = S.resizeNote(s, a.note.id, 9999, 9999);
+  assert.deepEqual([s.notes[0].w, s.notes[0].h], [640, 640]);
+});
+
+test('boards: add / switch / rename / notes are per board', () => {
+  let s = defaultState();
+  const first = s.activeBoard;
+  s = S.addNote(s, { x: 0, y: 0 }).state;
+  const r = S.addBoard(s, '仕事'); s = r.state;
+  assert.equal(s.boards.length, 2);
+  assert.equal(s.activeBoard, r.board.id);
+  assert.equal(S.boardNotes(s).length, 0);
+  s = S.addNote(s, { x: 1, y: 1 }).state;
+  assert.equal(S.boardNotes(s).length, 1);
+  assert.equal(S.boardNotes(s, first).length, 1);
+  s = S.switchBoard(s, first);
+  assert.equal(S.boardNotes(s).length, 1);
+  s = S.switchBoard(s, 'nope');
+  assert.equal(s.activeBoard, first);
+  s = S.renameBoard(s, first, '  家  ');
+  assert.equal(S.activeBoard(s).name, '家');
+  s = S.renameBoard(s, first, '   ');
+  assert.equal(S.activeBoard(s).name, '家');
+});
+
+test('boards: view is stored per board', () => {
+  let s = defaultState();
+  s = S.setBoardView(s, { x: 10, y: 20 });
+  const b2 = S.addBoard(s, 'B'); s = b2.state;
+  s = S.setBoardView(s, { x: -5, y: -6 });
+  assert.deepEqual(s.boards[0].view, { x: 10, y: 20 });
+  assert.deepEqual(s.boards[1].view, { x: -5, y: -6 });
+});
+
+test('deleteBoard trashes its notes, keeps last board, restore re-homes', () => {
+  let s = defaultState();
+  const first = s.activeBoard;
+  assert.equal(S.deleteBoard(s, first), s); // 最後の1枚は消せない
+  s = S.addBoard(s, 'B').state;
+  const second = s.activeBoard;
+  const n = S.addNote(s, { x: 0, y: 0, text: 'keep' }); s = n.state;
+  s = S.deleteBoard(s, second);
+  assert.equal(s.boards.length, 1);
+  assert.equal(s.activeBoard, first);
+  assert.equal(S.trashedNotes(s).length, 1); // 完全削除ではなくゴミ箱へ
+  s = S.restoreNote(s, n.note.id);
+  assert.equal(S.boardNotes(s).length, 1);
+  assert.equal(s.notes[0].boardId, first);
+});
+
+test('restore switches to the original board', () => {
+  let s = defaultState();
+  const first = s.activeBoard;
+  const n = S.addNote(s, { x: 0, y: 0 }); s = n.state;
+  s = S.trashNote(s, n.note.id);
+  s = S.addBoard(s, 'B').state;
+  s = S.restoreNote(s, n.note.id);
+  assert.equal(s.activeBoard, first);
+});
+
+test('migrate v1 -> v2 keeps notes, view and adds boards/size', () => {
+  const v1 = { version: 1, view: { x: 7, y: 8, scale: 1 }, settings: { theme: 'dark', defaultColor: 'sky' },
+    notes: [{ id: 'a', type: 'text', text: 'hi', color: 'mint', x: 1, y: 2, createdAt: 1, updatedAt: 1, deletedAt: null }] };
+  const s = migrate(v1);
+  assert.equal(s.version, 2);
+  assert.equal(s.boards.length, 1);
+  assert.deepEqual(s.boards[0].view, { x: 7, y: 8 });
+  assert.equal(s.notes[0].boardId, s.boards[0].id);
+  assert.equal(s.notes[0].w, 180);
+  assert.equal(s.notes[0].text, 'hi');
+  assert.equal(s.settings.theme, 'dark');
+  assert.equal(s.activeBoard, s.boards[0].id);
+});
+
+test('import: old v1 export is accepted; merge remaps boards', () => {
+  const v1 = JSON.stringify({ version: 1, notes: [{ x: 1, y: 2, text: 'old' }] });
+  const imp = parseImport(v1);
+  assert.equal(imp.notes[0].text, 'old');
+  let cur = S.addNote(defaultState(), { x: 0, y: 0 }).state;
+  const other = S.addBoard(S.addNote(defaultState(), { x: 3, y: 3, text: 'x' }).state, '別').state;
+  const merged = applyImport(cur, other, 'merge');
+  assert.equal(merged.boards.length, cur.boards.length + other.boards.length);
+  const ids = new Set(merged.boards.map((b) => b.id));
+  assert.ok(merged.notes.every((n) => ids.has(n.boardId)));
+  assert.equal(new Set(merged.notes.map((n) => n.id)).size, merged.notes.length);
+});

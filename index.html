@@ -34,10 +34,16 @@
 </div>
 
 <header id="toolbar" class="toolbar" role="toolbar" aria-label="ツールバー">
+  <button class="btn board-btn" data-act="board-menu" id="board-btn" type="button" aria-haspopup="menu" aria-expanded="false" title="ボードを切り替え">
+    <span id="board-name">ボード1</span>
+    <svg class="ic sm" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+  </button>
+  <div id="board-menu" class="menu left" role="menu" aria-label="ボード" hidden></div>
+  <span class="sep"></span>
   <button class="btn primary desk" data-act="new" type="button" title="新規 (N)">
     <svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>新規</span>
   </button>
-  <div class="swatches" role="radiogroup" aria-label="新規ふせんの色" id="default-colors"></div>
+  <div class="swatches desk" role="radiogroup" aria-label="新規ふせんの色" id="default-colors"></div>
   <span class="sep desk"></span>
   <button class="btn icon" data-act="fit" type="button" title="全体を表示" aria-label="全体を表示">
     <svg class="ic" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
@@ -88,6 +94,7 @@
   <form method="dialog">
     <h2 id="dlg-title"></h2>
     <p id="dlg-body"></p>
+    <input id="dlg-input" class="dlg-input" type="text" maxlength="30" autocomplete="off" hidden>
     <div class="dlg-actions" id="dlg-actions"></div>
   </form>
 </dialog>

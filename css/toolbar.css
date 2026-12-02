@@ -1,10 +1,19 @@
 .toolbar {
-  position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 30;
+  position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 45; width: max-content;
   display: flex; align-items: center; gap: 2px; padding: 4px 6px; max-width: calc(100vw - 16px);
   background: var(--chrome); border: 1px solid var(--chrome-border); border-radius: var(--radius-chrome);
   box-shadow: var(--shadow-chrome); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
 }
 .toolbar .sep { width: 1px; height: 24px; background: var(--chrome-border); margin: 0 4px; }
+.toolbar .btn { flex: none; white-space: nowrap; }
+.toolbar .board-btn { flex: 0 1 auto; min-width: 64px; }
+.board-btn { max-width: 150px; padding: 0 10px 0 14px; font-weight: 600; gap: 4px; }
+.board-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ic.sm { width: 18px; height: 18px; }
+.menu.left { right: auto; left: 0; }
+.menu button[aria-current="true"] { font-weight: 700; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.menu hr { border: 0; border-top: 1px solid var(--chrome-border); margin: 4px 0; width: 100%; }
+.menu .danger { color: var(--danger); }
 .badge {
   position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
   background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
@@ -30,5 +39,6 @@
   .fab { display: grid; }
   .toolbar { top: calc(10px + env(safe-area-inset-top)); }
   .toolbar .sw { width: 40px; }
+  .board-btn { max-width: 130px; }
 }
 @media (prefers-reduced-motion: reduce) { .fab { transition: none; } }
