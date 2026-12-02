@@ -46,6 +46,7 @@ export function sanitizeNote(raw, usedIds = new Set(), fallbackBoard = '') {
     text: type === 'text' ? str(raw.text, LIMITS.text) : '',
     items: [],
     color: COLORS.includes(raw.color) ? raw.color : 'butter',
+    checked: raw.checked === true, // 先端の「確認済み」チェック
     x: raw.x,
     y: raw.y,
     w,

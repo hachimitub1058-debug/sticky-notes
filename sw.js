@@ -1,9 +1,9 @@
 // バージョン付きキャッシュ。更新時は CACHE を上げる(skipWaiting は自動では行わず、ユーザー操作後のみ)
-const CACHE = 'sticky-v3';
+const CACHE = 'sticky-v4';
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest', 'icons/icon.svg',
-  'css/tokens.css', 'css/base.css', 'css/board.css', 'css/note.css', 'css/toolbar.css', 'css/drawer.css',
-  'js/theme-init.js', 'js/main.js', 'js/schema.js', 'js/store.js', 'js/note.js', 'js/drag.js', 'js/io.js',
+  'css/tokens.css', 'css/base.css', 'css/board.css', 'css/note.css', 'css/toolbar.css', 'css/drawer.css', 'css/tray.css', 'css/sheet.css',
+  'js/theme-init.js', 'js/main.js', 'js/schema.js', 'js/store.js', 'js/note.js', 'js/drag.js', 'js/io.js', 'js/tray.js',
 ];
 
 self.addEventListener('install', (e) => {

@@ -1,19 +1,22 @@
 import { COLORS, uid, SIZE, clampSize } from './schema.js';
 import * as S from './store.js';
-import { createNoteEl, syncNoteEl } from './note.js';
+import { createNoteEl, syncNoteEl, renderEditor, measureClipped } from './note.js';
 import { initDrag } from './drag.js';
+import { initTray } from './tray.js';
 import { exportJSON, parseImport, applyImport } from './io.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const store = S.createStore();
 const viewport = $('#viewport'), board = $('#board'), selbar = $('#selbar'), drawer = $('#drawer');
+const sheet = $('#sheet'), sheetCard = $('#sheet-card'), sheetBody = $('#sheet-body');
 const COLOR_LABEL = { butter: '黄色', peach: 'ピンク', mint: '緑', sky: '青', lilac: '紫' };
 const THEME_LABEL = { auto: '自動', light: 'ライト', dark: 'ダーク' };
 
 const els = new Map();
 let selectedId = null;
 let firstRender = true;
-let pendingFocus = null; // {id, item?, caret?}
+let pendingFocus = null; // 詳細シート内のフォーカス先 {id, item?, caret?}
+let sheetId = null;      // 詳細シートで開いている付箋
 let liveView = { ...S.activeBoard(store.get()).view, scale: 1 };
 let renderedBoard = null;
 
@@ -80,7 +83,7 @@ function setView(x, y, commit) {
 /* ---------- 選択ツールバー ---------- */
 function positionSelbar() {
   const n = selectedId && getNote(selectedId);
-  if (!n || n.deletedAt != null || n.boardId !== st().activeBoard) { selbar.hidden = true; return; }
+  if (sheetId || !n || n.deletedAt != null || n.boardId !== st().activeBoard) { selbar.hidden = true; return; }
   const el = els.get(n.id);
   const lx = el ? parseFloat(el.style.getPropertyValue('--x')) : n.x;
   const ly = el ? parseFloat(el.style.getPropertyValue('--y')) : n.y;
@@ -120,8 +123,6 @@ function buildSwatches(container, current, onPick) {
   }
 }
 function renderSwatches() {
-  buildSwatches($('#default-colors'), st().settings.defaultColor, (c) =>
-    setState({ ...st(), settings: { ...st().settings, defaultColor: c } }));
   const n = selectedId && getNote(selectedId);
   if (n) buildSwatches($('#sel-colors'), n.color, (c) => setState(S.setColor(st(), n.id, c)));
 }
@@ -172,7 +173,7 @@ function render(state) {
   firstRender = false;
   $('#empty').hidden = live.length > 0;
   $('#board-name').textContent = S.activeBoard(state).name;
-  $('#empty-sub').textContent = S.trashedNotes(state).length ? 'ゴミ箱から復元することもできます。' : 'ボードのどこにでも自由に貼れます。';
+  $('#empty-sub').textContent = S.trashedNotes(state).length ? 'ゴミ箱から復元することもできます。' : 'タブを上へスワイプして好きな場所へ。タップなら真ん中に貼れます。';
   const tn = S.trashedNotes(state).length;
   $('#trash-badge').hidden = !tn; $('#trash-badge').textContent = String(tn);
   $('#theme-label').textContent = THEME_LABEL[state.settings.theme];
@@ -181,30 +182,79 @@ function render(state) {
   if (!drawer.hidden) renderTrash();
   positionSelbar();
 
-  if (pendingFocus) {
-    const el = els.get(pendingFocus.id);
-    const target = pendingFocus.item
-      ? el?.querySelector(`[data-item="${pendingFocus.item}"] input`)
-      : el?.querySelector('textarea, .item input');
-    if (target) {
-      target.focus();
-      if (pendingFocus.caret === 'end') target.setSelectionRange(target.value.length, target.value.length);
-      pendingFocus = null;
-    }
-  }
+  if (sheetId) renderSheet(state);
 }
+
+/* ---------- 詳細シート(全文の閲覧・編集)---------- */
+function applyPendingFocus() {
+  if (!pendingFocus || !sheetId || pendingFocus.id !== sheetId) return;
+  const target = pendingFocus.item
+    ? sheetBody.querySelector(`[data-item="${pendingFocus.item}"] input`)
+    : sheetBody.querySelector('textarea, .item input');
+  if (!target) return;
+  target.focus();
+  if (pendingFocus.caret === 'end') target.setSelectionRange(target.value.length, target.value.length);
+  pendingFocus = null;
+}
+function renderSheet(state) {
+  const n = state.notes.find((x) => x.id === sheetId);
+  if (!n || n.deletedAt != null) return closeSheet();
+  if (sheetCard.dataset.color !== n.color || !$('#sheet-colors').children.length) {
+    sheetCard.dataset.color = n.color;
+    buildSwatches($('#sheet-colors'), n.color, (c) => setState(S.setColor(st(), n.id, c)));
+  }
+  $('[data-act="sheet-check"]').setAttribute('aria-checked', String(n.checked));
+  renderEditor(sheetBody, n);
+  applyPendingFocus();
+}
+function fitSheet() { // ソフトキーボードで見える領域に合わせる
+  const vv = window.visualViewport;
+  if (!vv) return;
+  sheet.style.setProperty('--vvh', vv.height + 'px');
+  sheet.style.setProperty('--vvt', vv.offsetTop + 'px');
+}
+let sheetReturn = null;
+function openSheet(id, focus = true) {
+  if (!getNote(id)) return;
+  sheetReturn = document.activeElement;
+  sheetId = id;
+  select(null);
+  sheet.hidden = false;
+  fitSheet();
+  $('#sheet-colors').replaceChildren();
+  sheetBody.replaceChildren(); delete sheetBody.dataset.type;
+  if (focus) pendingFocus = { id, caret: 'end' };
+  renderSheet(st());
+  positionSelbar();
+}
+function closeSheet() {
+  if (!sheetId) return;
+  const id = sheetId;
+  sheetId = null; pendingFocus = null;
+  sheet.hidden = true;
+  const el = els.get(id);
+  (el || sheetReturn)?.focus?.({ preventScroll: true });
+}
+window.visualViewport?.addEventListener('resize', fitSheet);
+window.visualViewport?.addEventListener('scroll', fitSheet);
+sheet.addEventListener('pointerdown', (e) => { if (e.target === sheet) closeSheet(); }); // 背景タップで閉じる
 
 /* ---------- ふせん操作 ---------- */
 function newNote(partial = {}) {
   const s = st();
-  let x = Math.round(innerWidth / 2 - liveView.x - SIZE.defW / 2);
-  let y = Math.round(innerHeight / 2 - liveView.y - SIZE.defH / 2);
-  const live = S.boardNotes(s);
-  while (live.some((n) => Math.abs(n.x - x) < 12 && Math.abs(n.y - y) < 12)) { x += 24; y += 24; } // カスケード
-  const r = S.addNote(s, { x, y, ...partial });
-  pendingFocus = { id: r.note.id };
-  selectedId = r.note.id;
-  setState(r.state);
+  let x = partial.x, y = partial.y;
+  if (x == null || y == null) { // タップ追加: 画面中央からカスケード
+    x = Math.round(innerWidth / 2 - liveView.x - SIZE.defW / 2);
+    y = Math.round((innerHeight - 62) / 2 - liveView.y - SIZE.defH / 2);
+    const live = S.boardNotes(s);
+    while (live.some((n) => Math.abs(n.x - x) < 12 && Math.abs(n.y - y) < 12)) { x += 24; y += 24; }
+  }
+  const r = S.addNote(s, { ...partial, x, y });
+  const next = partial.color
+    ? { ...r.state, settings: { ...r.state.settings, defaultColor: partial.color } } // 引き出した色を既定色に
+    : r.state;
+  setState(next);
+  openSheet(r.note.id); // すぐ入力できるように詳細を開く
   return r.note;
 }
 function trash(id) {
@@ -212,16 +262,6 @@ function trash(id) {
   if (!n) return;
   setState(S.trashNote(st(), id));
   toast('ゴミ箱に移動しました', { label: '元に戻す', fn: () => setState(S.restoreNote(st(), id)) });
-}
-function ensureVisible(id) {
-  const n = getNote(id);
-  const vv = window.visualViewport;
-  if (!n || !vv) return;
-  const bottom = n.y + n.h + liveView.y + 16;
-  const limit = vv.height - 8;
-  if (bottom > limit) setView(liveView.x, liveView.y - (bottom - limit), true);
-  const top = n.y + liveView.y;
-  if (top < 70 && vv.height < innerHeight) setView(liveView.x, liveView.y + (70 - top), true);
 }
 
 initDrag(viewport, {
@@ -241,18 +281,30 @@ initDrag(viewport, {
     const el = els.get(id), c = clampSize(w, h);
     el.style.setProperty('--w', c.w + 'px');
     el.style.setProperty('--h', c.h + 'px');
+    measureClipped(el);
     positionSelbar();
   },
   commitResize: (id, w, h) => setState(S.resizeNote(st(), id, w, h)),
-  focusBody(id) { pendingFocus = { id, caret: 'end' }; render(st()); },
+  open: (id) => openSheet(id),
 });
 
-/* ---------- 本文入力(イベント委譲) ---------- */
-board.addEventListener('input', (e) => {
-  const noteEl = e.target.closest('.note');
-  if (!noteEl) return;
-  const id = noteEl.dataset.id;
+/* ---------- 先端の「確認済み」チェック ---------- */
+board.addEventListener('click', (e) => {
+  const tip = e.target.closest('.tip');
+  if (!tip) return;
+  const id = tip.closest('.note').dataset.id;
   const n = getNote(id);
+  if (n) setState(S.setChecked(st(), id, !n.checked));
+});
+board.addEventListener('focusin', (e) => {
+  const noteEl = e.target.closest('.note');
+  if (noteEl && e.target === noteEl) select(noteEl.dataset.id);
+});
+
+/* ---------- 詳細シートの入力(イベント委譲)---------- */
+sheetBody.addEventListener('input', (e) => {
+  const id = sheetId;
+  const n = id && getNote(id);
   if (!n) return;
   if (e.target.tagName === 'TEXTAREA') {
     const v = e.target.value;
@@ -268,17 +320,17 @@ board.addEventListener('input', (e) => {
     setState(S.updateNote(st(), id, { items: n.items.map((i) => (i.id === itemId ? { ...i, t: e.target.value } : i)) }));
   }
 });
-board.addEventListener('click', (e) => {
+sheetBody.addEventListener('click', (e) => {
   const chk = e.target.closest('.chk');
-  if (!chk) return;
-  const id = chk.closest('.note').dataset.id, itemId = chk.closest('.item').dataset.item;
-  const n = getNote(id);
-  setState(S.updateNote(st(), id, { items: n.items.map((i) => (i.id === itemId ? { ...i, done: !i.done } : i)) }));
+  if (!chk || !sheetId) return;
+  const itemId = chk.closest('.item').dataset.item;
+  const n = getNote(sheetId);
+  setState(S.updateNote(st(), sheetId, { items: n.items.map((i) => (i.id === itemId ? { ...i, done: !i.done } : i)) }));
 });
-board.addEventListener('keydown', (e) => {
-  if (e.target.tagName !== 'INPUT') return;
+sheetBody.addEventListener('keydown', (e) => {
+  if (e.target.tagName !== 'INPUT' || !sheetId) return;
   if (e.isComposing || e.keyCode === 229) return; // IME変換中は無視
-  const noteEl = e.target.closest('.note'), id = noteEl.dataset.id, n = getNote(id);
+  const id = sheetId, n = getNote(id);
   const itemId = e.target.closest('.item').dataset.item;
   const idx = n.items.findIndex((i) => i.id === itemId);
   if (e.key === 'Enter') {
@@ -294,23 +346,14 @@ board.addEventListener('keydown', (e) => {
     setState(S.updateNote(st(), id, { items: n.items.filter((i) => i.id !== itemId) }));
   }
 });
-board.addEventListener('focusin', (e) => {
-  const noteEl = e.target.closest('.note');
-  if (!noteEl) return;
-  select(noteEl.dataset.id);
-  if (e.target.matches('textarea, input')) {
-    noteEl.classList.add('editing');
-    setTimeout(() => ensureVisible(noteEl.dataset.id), 320);
-  }
-});
-board.addEventListener('focusout', (e) => {
-  const noteEl = e.target.closest('.note');
-  if (noteEl && !noteEl.contains(e.relatedTarget)) noteEl.classList.remove('editing');
-  // 空のチェック項目だけが残った場合などはそのまま維持(データ損失を避ける)
-});
-window.visualViewport?.addEventListener('resize', () => {
-  const ed = document.activeElement?.closest?.('.note');
-  if (ed) ensureVisible(ed.dataset.id);
+// 詳細シート内のフォーカストラップ
+sheet.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  const f = [...sheetCard.querySelectorAll('button, textarea, input')].filter((x) => !x.disabled && x.offsetParent !== null);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 });
 
 /* ---------- ゴミ箱ドロワー ---------- */
@@ -462,7 +505,10 @@ document.addEventListener('click', async (e) => {
       }
       break;
     }
-    case 'new': newNote(); break;
+    case 'sheet-close': closeSheet(); break;
+    case 'sheet-check': if (sheetId) { const n = getNote(sheetId); setState(S.setChecked(st(), sheetId, !n.checked)); } break;
+    case 'sheet-convert': if (sheetId) { pendingFocus = { id: sheetId }; setState(S.convertType(st(), sheetId)); } break;
+    case 'sheet-delete': if (sheetId) { const id = sheetId; closeSheet(); trash(id); } break;
     case 'fit': fit(); break;
     case 'trash': openTrash(); break;
     case 'close-trash': closeTrash(); break;
@@ -497,6 +543,7 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('keydown', (e) => {
   const typing = e.target.matches?.('textarea, input, [contenteditable="true"]');
   if (e.key === 'Escape') {
+    if (sheetId && $('#dlg').open === false) return closeSheet();
     if (!drawer.hidden) return closeTrash();
     if (!bmenu.hidden) return setBoardMenu(false);
     if (!menu.hidden) return setMenu(false);
@@ -518,6 +565,15 @@ store.onError(() => {
 addEventListener('pagehide', () => store.flush());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') store.flush(); });
 addEventListener('storage', (e) => { if (e.key === S.KEY) { store.reload(); renderedBoard = null; render(st()); } });
+
+/* ---------- トレイ(新規作成の入口)---------- */
+initTray($('#tray'), {
+  colors: COLORS,
+  label: (c) => COLOR_LABEL[c],
+  size: { w: SIZE.defW, h: SIZE.defH },
+  addCenter: (color) => newNote({ color }),
+  addAt: (color, cx, cy) => newNote({ color, x: Math.round(cx - liveView.x - SIZE.defW / 2), y: Math.round(cy - 24 - liveView.y) }),
+});
 
 /* ---------- 起動 ---------- */
 store.subscribe(render);

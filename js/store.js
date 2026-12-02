@@ -21,6 +21,7 @@ export const updateNote = (state, id, patch) => mapNote(state, id, (n) => ({ ...
 export const moveNote = (state, id, x, y) => updateNote(state, id, { x, y });
 export const resizeNote = (state, id, w, h) => updateNote(state, id, clampSize(w, h));
 export const setColor = (state, id, color) => (COLORS.includes(color) ? updateNote(state, id, { color }) : state);
+export const setChecked = (state, id, checked) => updateNote(state, id, { checked: !!checked });
 export const trashNote = (state, id) => updateNote(state, id, { deletedAt: Date.now() });
 // 復元: 元のボードがあればそのボードへ(表示も切替)、無ければ今のボードへ
 export function restoreNote(state, id) {

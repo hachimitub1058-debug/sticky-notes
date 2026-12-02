@@ -195,3 +195,18 @@ test('import: old v1 export is accepted; merge remaps boards', () => {
   assert.ok(merged.notes.every((n) => ids.has(n.boardId)));
   assert.equal(new Set(merged.notes.map((n) => n.id)).size, merged.notes.length);
 });
+
+// ---- v3: 確認済みチェック ----
+test('checked defaults to false, toggles, survives import/export; old data is compatible', () => {
+  let s = defaultState();
+  const a = S.addNote(s, { x: 0, y: 0 }); s = a.state;
+  assert.equal(a.note.checked, false);
+  s = S.setChecked(s, a.note.id, true);
+  assert.equal(s.notes[0].checked, true);
+  const back = parseImport(exportJSON(s));
+  assert.equal(back.notes[0].checked, true);
+  s = S.setChecked(s, a.note.id, false);
+  assert.equal(s.notes[0].checked, false);
+  const old = sanitizeState({ notes: [{ x: 1, y: 2 }, { x: 1, y: 2, checked: 'yes' }] });
+  assert.deepEqual(old.notes.map((n) => n.checked), [false, false]);
+});

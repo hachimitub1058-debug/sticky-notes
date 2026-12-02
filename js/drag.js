@@ -1,5 +1,6 @@
-// Pointer Events によるふせんドラッグ・ボードのパン・矢印キー移動
-// api: { getView, setView(x,y,commit), getNote(id), liveMove(id,x,y), commitMove(id,x,y), select(id|null), front(id), focusBody(id) }
+// Pointer Events による付箋ドラッグ(付箋全体が掴める)・サイズ変更・ボードのパン・矢印キー操作
+// 移動量が4px未満で離したら「タップ」とみなし、api.open(id) で詳細を開く。
+// api: { getView, setView(x,y,commit), getNote, liveMove, commitMove, liveResize, commitResize, select, front, open }
 const THRESHOLD = 4;
 
 export function initDrag(viewport, api) {
@@ -15,20 +16,18 @@ export function initDrag(viewport, api) {
       const id = noteEl.dataset.id;
       api.select(id);
       api.front(id);
+      if (e.target.closest('.tip')) return; // 確認欄のタップは click で処理
+      const n = api.getNote(id);
       if (e.target.closest('.resize')) { // 右下の角でサイズ変更
-        const n = api.getNote(id);
         rs = { id, el: noteEl, h: e.target.closest('.resize'), pid: e.pointerId, sx: e.clientX, sy: e.clientY, ow: n.w, oh: n.h, moved: false };
         try { rs.h.setPointerCapture(e.pointerId); } catch { /* 合成イベント等は無視 */ }
         return;
       }
-      if (e.target.closest('.grip')) {
-        const n = api.getNote(id);
-        drag = { id, el: noteEl, grip: e.target.closest('.grip'), pid: e.pointerId, sx: e.clientX, sy: e.clientY, ox: n.x, oy: n.y, moved: false };
-        drag.grip.setPointerCapture(e.pointerId);
-      }
+      drag = { id, el: noteEl, pid: e.pointerId, sx: e.clientX, sy: e.clientY, ox: n.x, oy: n.y, moved: false };
+      try { noteEl.setPointerCapture(e.pointerId); } catch { /* 合成イベント等は無視 */ }
       return;
     }
-    if (e.target.closest('.selbar, .toolbar, .empty .btn')) return;
+    if (e.target.closest('.selbar, .toolbar')) return;
     // 背景: パン開始(2本指対応)
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { viewport.setPointerCapture(e.pointerId); } catch { /* 合成イベント等は無視 */ }
@@ -68,19 +67,21 @@ export function initDrag(viewport, api) {
     if (rs && e.pointerId === rs.pid) {
       const r = rs; rs = null;
       r.el.classList.remove('resizing');
-      if (r.moved) api.commitResize(r.id, e.type === 'pointerup' ? r.ow + (e.clientX - r.sx) : r.ow, e.type === 'pointerup' ? r.oh + (e.clientY - r.sy) : r.oh);
+      if (r.moved) {
+        const up = e.type === 'pointerup';
+        api.commitResize(r.id, up ? r.ow + (e.clientX - r.sx) : r.ow, up ? r.oh + (e.clientY - r.sy) : r.oh);
+      }
       return;
     }
     if (drag && e.pointerId === drag.pid) {
       const d = drag; drag = null;
       d.el.classList.remove('dragging');
       if (d.moved && e.type === 'pointerup') {
-        const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
-        api.commitMove(d.id, d.ox + dx, d.oy + dy);
+        api.commitMove(d.id, d.ox + (e.clientX - d.sx), d.oy + (e.clientY - d.sy));
       } else if (d.moved) {
         api.commitMove(d.id, d.ox, d.oy); // cancel
       } else if (e.type === 'pointerup') {
-        api.focusBody(d.id); // 4px未満=クリック → 編集
+        api.open(d.id); // 4px未満=タップ → 詳細を開く
       }
       return;
     }
@@ -101,31 +102,23 @@ export function initDrag(viewport, api) {
   // ホイール/トラックパッドでパン
   viewport.addEventListener('wheel', (e) => {
     if (e.ctrlKey) return;
-    if (e.target.closest('textarea, .items')) {
-      const sc = e.target.closest('textarea, .items');
-      if (sc.scrollHeight > sc.clientHeight) return; // 内部スクロール優先
-    }
     e.preventDefault();
     const v = api.getView();
     api.setView(v.x - e.deltaX, v.y - e.deltaY, true);
   }, { passive: false });
 
-  // 矢印キーで移動(ドラッグの代替操作)
+  // キーボード: Enter=詳細 / 矢印=移動 / Alt+矢印=サイズ変更(ドラッグの代替操作)
   viewport.addEventListener('keydown', (e) => {
     if (!e.target.classList?.contains('note')) return;
+    const id = e.target.dataset.id;
+    if (e.key === 'Enter') { e.preventDefault(); api.open(id); return; }
     const step = e.shiftKey ? 40 : 8;
-    if (e.altKey) { // Alt+矢印でサイズ変更
-      const s = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-      if (!s) return;
-      e.preventDefault();
-      const n = api.getNote(e.target.dataset.id);
-      if (n) api.commitResize(n.id, n.w + s[0], n.h + s[1]);
-      return;
-    }
     const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
     if (!d) return;
     e.preventDefault();
-    const n = api.getNote(e.target.dataset.id);
-    if (n) api.commitMove(n.id, n.x + d[0], n.y + d[1]);
+    const n = api.getNote(id);
+    if (!n) return;
+    if (e.altKey) api.commitResize(id, n.w + d[0], n.h + d[1]);
+    else api.commitMove(id, n.x + d[0], n.y + d[1]);
   });
 }

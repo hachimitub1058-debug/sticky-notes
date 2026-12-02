@@ -1,0 +1,36 @@
+/* 画面下のトレイ: 付箋の束の縁(タブ)が並ぶ */
+.tray {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 35;
+  height: calc(62px + env(safe-area-inset-bottom)); padding: 0 12px env(safe-area-inset-bottom);
+  display: flex; justify-content: center; align-items: flex-end; gap: 10px;
+  background: var(--chrome); border-top: 1px solid var(--chrome-border);
+  box-shadow: 0 -6px 18px rgba(43, 38, 32, .06);
+  backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.tab {
+  flex: 1 1 0; max-width: 76px; height: 46px; padding: 0; border: 0; cursor: grab;
+  border-radius: 12px 12px 0 0; position: relative; touch-action: none;
+  background: var(--tab-bg); color: var(--tab-fg);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 -1px 4px rgba(43,38,32,.12);
+  transform: translateY(10px);
+  transition: transform var(--t-fast) var(--ease);
+}
+.tab::before { /* つまみ */
+  content: ""; position: absolute; left: 50%; top: 9px; width: 24px; height: 4px; margin-left: -12px;
+  border-radius: 2px; background: currentColor; opacity: .35;
+}
+.tab::after { /* 上向きの矢印 */
+  content: ""; position: absolute; left: 50%; top: 20px; width: 8px; height: 8px; margin-left: -4px;
+  border: solid currentColor; border-width: 2px 0 0 2px; transform: rotate(45deg); opacity: .5;
+}
+.tab:hover, .tab:focus-visible { transform: translateY(2px); }
+.tab.pressed { transform: translateY(-2px); }
+.tab[data-color="butter"] { --tab-bg: var(--n-butter-bg); --tab-fg: var(--n-butter-fg); }
+.tab[data-color="peach"]  { --tab-bg: var(--n-peach-bg);  --tab-fg: var(--n-peach-fg); }
+.tab[data-color="mint"]   { --tab-bg: var(--n-mint-bg);   --tab-fg: var(--n-mint-fg); }
+.tab[data-color="sky"]    { --tab-bg: var(--n-sky-bg);    --tab-fg: var(--n-sky-fg); }
+.tab[data-color="lilac"]  { --tab-bg: var(--n-lilac-bg);  --tab-fg: var(--n-lilac-fg); }
+
+.toasts { bottom: calc(80px + env(safe-area-inset-bottom)); }
+@media (prefers-reduced-motion: reduce) { .tab { transition: none; } }

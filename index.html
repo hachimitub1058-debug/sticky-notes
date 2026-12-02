@@ -16,6 +16,8 @@
 <link rel="stylesheet" href="css/note.css">
 <link rel="stylesheet" href="css/toolbar.css">
 <link rel="stylesheet" href="css/drawer.css">
+<link rel="stylesheet" href="css/tray.css">
+<link rel="stylesheet" href="css/sheet.css">
 </head>
 <body>
 <div id="viewport" aria-label="ふせんボード">
@@ -27,10 +29,9 @@
     <g transform="rotate(-6 60 60)"><rect x="22" y="26" width="64" height="64" rx="6" fill="var(--n-peach-bg)"/></g>
     <g transform="rotate(5 60 60)"><rect x="34" y="30" width="64" height="64" rx="6" fill="var(--n-butter-bg)"/><path d="M46 52h40M46 64h40M46 76h24" stroke="var(--n-butter-fg)" stroke-opacity=".45" stroke-width="3" stroke-linecap="round"/></g>
   </svg>
-  <h1>最初のメモを置いてみましょう</h1>
-  <p id="empty-sub">ボードのどこにでも自由に貼れます。</p>
-  <button class="btn primary" data-act="new" type="button">ふせんを追加</button>
-  <p class="hint">ヒント: <kbd>N</kbd> で新規、ヘッダ帯をつかんで移動、矢印キーでも動かせます</p>
+  <h1>下のタブを引き上げて、ふせんを貼ろう</h1>
+  <p id="empty-sub">タブを上へスワイプして好きな場所へ。タップなら真ん中に貼れます。</p>
+  <p class="hint">ふせんは付箋の先端 ✓ で「確認済み」にでき、長い内容はタップで全文を開けます</p>
 </div>
 
 <header id="toolbar" class="toolbar" role="toolbar" aria-label="ツールバー">
@@ -40,11 +41,6 @@
   </button>
   <div id="board-menu" class="menu left" role="menu" aria-label="ボード" hidden></div>
   <span class="sep"></span>
-  <button class="btn primary desk" data-act="new" type="button" title="新規 (N)">
-    <svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>新規</span>
-  </button>
-  <div class="swatches desk" role="radiogroup" aria-label="新規ふせんの色" id="default-colors"></div>
-  <span class="sep desk"></span>
   <button class="btn icon" data-act="fit" type="button" title="全体を表示" aria-label="全体を表示">
     <svg class="ic" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
   </button>
@@ -72,9 +68,27 @@
   </button>
 </div>
 
-<button class="fab" data-act="new" type="button" aria-label="ふせんを追加">
-  <svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-</button>
+<nav id="tray" class="tray" aria-label="ふせんトレイ"></nav>
+
+<div id="sheet" class="sheet" hidden>
+  <div id="sheet-card" class="sheet-card" role="dialog" aria-modal="true" aria-label="ふせんの詳細" data-color="butter">
+    <div class="sheet-head">
+      <div class="swatches" role="radiogroup" aria-label="色" id="sheet-colors"></div>
+      <span class="spacer"></span>
+      <button class="btn icon" data-act="sheet-check" type="button" role="checkbox" aria-checked="false" aria-label="確認済み" title="確認済み">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      </button>
+      <button class="btn icon" data-act="sheet-convert" type="button" title="チェックリストと切替" aria-label="チェックリストと切替">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M5 7l2 2 3-3M13 7h6M5 15l2 2 3-3M13 15h6"/></svg>
+      </button>
+      <button class="btn icon danger" data-act="sheet-delete" type="button" title="削除" aria-label="削除">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>
+      </button>
+      <button class="btn primary" data-act="sheet-close" type="button">完了</button>
+    </div>
+    <div id="sheet-body" class="editor"></div>
+  </div>
+</div>
 
 <aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
   <div class="drawer-head">

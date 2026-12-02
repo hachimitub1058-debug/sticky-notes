@@ -1,11 +1,11 @@
-/* 外側ラッパ=位置 / 内側 .paper=傾き・見た目 */
+/* 外側ラッパ=位置 / 内側 .paper=傾き・見た目。付箋本体はプレビュー専用 */
 .note {
   position: absolute; left: 0; top: 0; width: var(--w, 180px); height: var(--h, 160px);
   transform: translate3d(var(--x), var(--y), 0);
-  outline: none;
+  outline: none; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
 }
 .paper {
-  position: absolute; inset: 0; display: flex; flex-direction: column;
+  position: absolute; inset: 0; overflow: hidden;
   border-radius: var(--radius);
   background-color: var(--bg); color: var(--fg);
   background-image: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 38px);
@@ -13,25 +13,71 @@
   transform: rotate(var(--rot, 0deg)) scale(var(--scale, 1));
   transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), background-color var(--t-fast);
 }
-.note[data-color="butter"] .paper { --bg: var(--n-butter-bg); --fg: var(--n-butter-fg); }
-.note[data-color="peach"]  .paper { --bg: var(--n-peach-bg);  --fg: var(--n-peach-fg); }
-.note[data-color="mint"]   .paper { --bg: var(--n-mint-bg);   --fg: var(--n-mint-fg); }
-.note[data-color="sky"]    .paper { --bg: var(--n-sky-bg);    --fg: var(--n-sky-fg); }
-.note[data-color="lilac"]  .paper { --bg: var(--n-lilac-bg);  --fg: var(--n-lilac-fg); }
+.note[data-color="butter"], .sheet-card[data-color="butter"] { --bg: var(--n-butter-bg); --fg: var(--n-butter-fg); }
+.note[data-color="peach"],  .sheet-card[data-color="peach"]  { --bg: var(--n-peach-bg);  --fg: var(--n-peach-fg); }
+.note[data-color="mint"],   .sheet-card[data-color="mint"]   { --bg: var(--n-mint-bg);   --fg: var(--n-mint-fg); }
+.note[data-color="sky"],    .sheet-card[data-color="sky"]    { --bg: var(--n-sky-bg);    --fg: var(--n-sky-fg); }
+.note[data-color="lilac"],  .sheet-card[data-color="lilac"]  { --bg: var(--n-lilac-bg);  --fg: var(--n-lilac-fg); }
 
 .note.selected .paper { box-shadow: var(--shadow-rest), 0 0 0 2px var(--focus); }
 .note:focus-visible .paper { box-shadow: var(--shadow-rest), 0 0 0 3px var(--focus); }
-.note.editing .paper { --rot: 0deg; } /* 編集中は紙が起き上がる */
+.note.dragging { z-index: 999999 !important; cursor: grabbing; }
 .note.dragging .paper { --scale: 1.03; box-shadow: var(--shadow-lift), 0 0 0 2px var(--focus); transition: box-shadow var(--t-fast); will-change: transform; }
-.note.dragging { z-index: 999999; }
 .note.pop { animation: pop var(--t-pop) var(--spring); }
 .note.leaving { animation: leave 180ms var(--ease) forwards; pointer-events: none; }
 @keyframes pop { from { opacity: 0; transform: translate3d(var(--x), var(--y), 0) scale(.8); } }
 @keyframes leave { to { opacity: 0; transform: translate3d(var(--x), var(--y), 0) scale(.85); } }
 
+/* トレイから引き出し中のゴースト(見た目だけ) */
+.note.ghost { position: fixed; z-index: 90; pointer-events: none; }
+.note.ghost .paper { --scale: 1.04; --rot: -2deg; box-shadow: var(--shadow-lift); }
+.note.ghost.cancel { opacity: .45; }
+
+/* プレビュー(右端は確認欄の分だけ空ける) */
+.pv {
+  position: absolute; inset: 0; padding: 12px 48px 12px 14px; overflow: hidden;
+  font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.pv.blank { color: color-mix(in srgb, var(--fg) 50%, transparent); }
+.note.clipped .pv { -webkit-mask-image: linear-gradient(#000 calc(100% - 34px), transparent); mask-image: linear-gradient(#000 calc(100% - 34px), transparent); }
+.more {
+  position: absolute; left: 10px; bottom: 6px; padding: 1px 8px; border-radius: 10px; font-size: 11px; line-height: 18px;
+  background: color-mix(in srgb, var(--fg) 14%, transparent); color: color-mix(in srgb, var(--fg) 80%, transparent);
+  display: none; pointer-events: none;
+}
+.note.clipped .more { display: block; }
+.pv-list { white-space: normal; }
+.pv-list .row { display: flex; gap: 6px; align-items: flex-start; }
+.pv-list .row i {
+  flex: none; width: 12px; height: 12px; margin-top: 4px; border-radius: 3px; position: relative;
+  border: 1.5px solid color-mix(in srgb, var(--fg) 55%, transparent);
+}
+.pv-list .row.done i { background: var(--fg); border-color: var(--fg); }
+.pv-list .row.done i::after { content: ""; position: absolute; left: 3px; top: 0; width: 3px; height: 6px; border: solid var(--bg); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.pv-list .row.done span { text-decoration: line-through; color: color-mix(in srgb, var(--fg) 60%, transparent); }
+
+/* 付箋の先端(右端)の「確認済み」欄 */
+.tip {
+  position: absolute; top: 0; right: 0; bottom: 28px; width: 44px; padding: 0; border: 0; cursor: pointer;
+  border-radius: 0 var(--radius) 0 0;
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--fg) 14%, transparent);
+  color: color-mix(in srgb, var(--fg) 30%, transparent);
+  display: grid; place-items: center; transition: background var(--t-fast), color var(--t-fast);
+}
+.tip:hover { background: color-mix(in srgb, var(--fg) 12%, transparent); }
+.tip::after {
+  content: ""; width: 11px; height: 20px; border: solid currentColor; border-width: 0 3px 3px 0;
+  transform: rotate(45deg) translate(-2px, -2px);
+}
+.note.checked .tip { color: var(--fg); background: color-mix(in srgb, var(--fg) 14%, transparent); }
+.note.checked .tip::after { animation: check-pop 260ms var(--spring); }
+.note.checked .pv { opacity: .55; }
+@keyframes check-pop { from { transform: rotate(45deg) translate(-2px, -2px) scale(.3); opacity: 0; } }
+
 .resize {
   position: absolute; right: 0; bottom: 0; width: 28px; height: 28px; cursor: nwse-resize; touch-action: none;
-  border-radius: 0 0 var(--radius) 0; color: color-mix(in srgb, var(--fg) 40%, transparent);
+  color: color-mix(in srgb, var(--fg) 40%, transparent);
 }
 .resize::after {
   content: ""; position: absolute; right: 5px; bottom: 5px; width: 11px; height: 11px;
@@ -40,37 +86,28 @@
 }
 .resize:hover::after { opacity: 1; }
 .note.resizing .paper { box-shadow: var(--shadow-lift), 0 0 0 2px var(--focus); transition: box-shadow var(--t-fast); }
-.grip {
-  flex: none; height: 30px; display: flex; align-items: center; justify-content: center;
-  cursor: grab; touch-action: none; border-radius: var(--radius) var(--radius) 0 0;
-  color: color-mix(in srgb, var(--fg) 45%, transparent);
-}
-.note.dragging .grip { cursor: grabbing; }
-.grip::before { content: ""; width: 34px; height: 4px; border-radius: 2px; background: currentColor; opacity: .55; }
-.grip:hover::before { opacity: .9; }
 
-.body { flex: 1; min-height: 0; padding: 2px 12px 22px; display: flex; flex-direction: column; }
-.note textarea, .note .item input[type="text"] {
-  width: 100%; border: 0; background: transparent; color: inherit; font: inherit; line-height: 1.6;
+/* 詳細シート内のエディタ(textarea / チェックリスト)*/
+.editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.editor textarea, .editor .item input[type="text"] {
+  width: 100%; border: 0; background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 1.6;
   resize: none; outline: none; padding: 0; margin: 0;
 }
-.note textarea { flex: 1; min-height: 0; white-space: pre-wrap; overflow-y: auto; }
-.note textarea::placeholder, .note .item input::placeholder { color: color-mix(in srgb, var(--fg) 50%, transparent); }
-
-.items { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
-.item { display: flex; align-items: flex-start; gap: 8px; min-height: 26px; }
-.item .chk {
-  flex: none; width: 20px; height: 20px; margin-top: 3px; padding: 0; border-radius: 6px; cursor: pointer;
+.editor textarea { flex: 1; min-height: 0; white-space: pre-wrap; overflow-y: auto; }
+.editor textarea::placeholder, .editor .item input::placeholder { color: color-mix(in srgb, var(--fg) 50%, transparent); }
+.editor .items { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.editor .item { display: flex; align-items: flex-start; gap: 10px; min-height: 32px; }
+.editor .item .chk {
+  flex: none; width: 22px; height: 22px; margin-top: 5px; padding: 0; border-radius: 6px; cursor: pointer;
   border: 1.5px solid color-mix(in srgb, var(--fg) 55%, transparent); background: transparent; position: relative;
   transition: background var(--t-fast), border-color var(--t-fast);
 }
-.item .chk::after { content: ""; position: absolute; left: 5px; top: 2px; width: 6px; height: 10px; border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg) scale(0); transition: transform var(--t-fast) var(--spring); }
-.item.done .chk { background: var(--fg); border-color: var(--fg); }
-.item.done .chk::after { transform: rotate(45deg) scale(1); }
-/* 当たり判定を44pxに拡大(見た目は20px) */
-.item .chk::before { content: ""; position: absolute; inset: -12px; }
-.item input[type="text"] { text-decoration: line-through transparent; text-decoration-thickness: 1.5px; transition: color var(--t-fast), text-decoration-color var(--t-fast); }
-.item.done input[type="text"] { text-decoration-color: currentColor; color: color-mix(in srgb, var(--fg) 60%, transparent); }
+.editor .item .chk::after { content: ""; position: absolute; left: 6px; top: 2px; width: 6px; height: 11px; border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg) scale(0); transition: transform var(--t-fast) var(--spring); }
+.editor .item.done .chk { background: var(--fg); border-color: var(--fg); }
+.editor .item.done .chk::after { transform: rotate(45deg) scale(1); }
+.editor .item .chk::before { content: ""; position: absolute; inset: -11px; } /* 当たり判定を44pxに拡大 */
+.editor .item input[type="text"] { text-decoration: line-through transparent; text-decoration-thickness: 1.5px; transition: color var(--t-fast), text-decoration-color var(--t-fast); }
+.editor .item.done input[type="text"] { text-decoration-color: currentColor; color: color-mix(in srgb, var(--fg) 60%, transparent); }
 
 .selbar {
   position: fixed; left: 0; top: 0; z-index: 40; display: flex; align-items: center; gap: 2px; padding: 2px 6px;
@@ -80,6 +117,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .note.pop, .note.leaving, .toast, .selbar { animation: none; }
-  .paper, .item .chk::after { transition: none; }
+  .note.pop, .note.leaving, .toast, .selbar, .note.checked .tip::after { animation: none; }
+  .paper, .editor .item .chk::after { transition: none; }
 }
