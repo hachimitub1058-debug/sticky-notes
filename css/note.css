@@ -56,24 +56,29 @@
 .pv-list .row.done i::after { content: ""; position: absolute; left: 3px; top: 0; width: 3px; height: 6px; border: solid var(--bg); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .pv-list .row.done span { text-decoration: line-through; color: color-mix(in srgb, var(--fg) 60%, transparent); }
 
-/* 付箋の先端(右端)の「確認済み」欄 */
+/* 付箋の先端(右端)の「確認済み」欄: 未確認=丸い枠 / 確認済み=緑の塗り+白い✓ */
 .tip {
   position: absolute; top: 0; right: 0; bottom: 28px; width: 44px; padding: 0; border: 0; cursor: pointer;
   border-radius: 0 var(--radius) 0 0;
-  background: color-mix(in srgb, var(--fg) 7%, transparent);
-  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--fg) 14%, transparent);
-  color: color-mix(in srgb, var(--fg) 30%, transparent);
-  display: grid; place-items: center; transition: background var(--t-fast), color var(--t-fast);
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--fg) 18%, transparent);
+  display: grid; place-items: center; transition: background var(--t-fast);
 }
-.tip:hover { background: color-mix(in srgb, var(--fg) 12%, transparent); }
-.tip::after {
-  content: ""; width: 11px; height: 20px; border: solid currentColor; border-width: 0 3px 3px 0;
-  transform: rotate(45deg) translate(-2px, -2px);
+.tip:hover { background: color-mix(in srgb, var(--fg) 16%, transparent); }
+.tip::before { /* 丸い枠 */
+  content: ""; grid-area: 1 / 1; width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--fg) 50%, transparent);
+  transition: background var(--t-fast), border-color var(--t-fast), transform var(--t-fast) var(--spring);
 }
-.note.checked .tip { color: var(--fg); background: color-mix(in srgb, var(--fg) 14%, transparent); }
-.note.checked .tip::after { animation: check-pop 260ms var(--spring); }
+.tip::after { /* ✓ */
+  content: ""; grid-area: 1 / 1; width: 7px; height: 13px; border: solid color-mix(in srgb, var(--fg) 40%, transparent); border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+.note.checked .tip { background: color-mix(in srgb, var(--ok) 24%, transparent); box-shadow: inset 1px 0 0 color-mix(in srgb, var(--ok) 55%, transparent); }
+.note.checked .tip::before { background: var(--ok); border-color: var(--ok); transform: scale(1.08); }
+.note.checked .tip::after { border-color: var(--ok-ink); animation: check-pop 260ms var(--spring); }
 .note.checked .pv { opacity: .55; }
-@keyframes check-pop { from { transform: rotate(45deg) translate(-2px, -2px) scale(.3); opacity: 0; } }
+@keyframes check-pop { from { transform: rotate(45deg) translate(-1px, -1px) scale(.3); opacity: 0; } }
 
 .resize {
   position: absolute; right: 0; bottom: 0; width: 28px; height: 28px; cursor: nwse-resize; touch-action: none;

@@ -14,7 +14,7 @@
 .sheet-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; }
 .sheet-head .spacer { flex: 1; }
 .sheet-head .btn { color: var(--fg); }
-.sheet-head .btn.icon[aria-checked="true"] { background: color-mix(in srgb, var(--fg) 16%, transparent); }
+.sheet-head .btn.icon[aria-checked="true"] { background: var(--ok); color: var(--ok-ink); }
 .sheet-head .btn.primary { background: var(--fg); color: var(--bg); margin-left: auto; }
 .sheet-head .sw i { box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
 .sheet-head .sw[aria-checked="true"] i { box-shadow: inset 0 0 0 1px rgba(0,0,0,.25), 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
