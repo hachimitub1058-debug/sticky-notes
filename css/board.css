@@ -1,0 +1,20 @@
+#viewport {
+  position: fixed; inset: 0; overflow: hidden; touch-action: none; cursor: grab;
+  background-color: var(--board);
+  background-image: radial-gradient(var(--dot) 1.2px, transparent 1.3px);
+  background-size: 24px 24px;
+  background-position: var(--bgx, 0) var(--bgy, 0);
+}
+#viewport.panning { cursor: grabbing; }
+#board { position: absolute; left: 0; top: 0; width: 0; height: 0; transform: translate3d(var(--vx, 0), var(--vy, 0), 0); }
+
+.empty {
+  position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; text-align: center; padding: 24px; pointer-events: none; z-index: 1;
+}
+.empty > * { pointer-events: auto; }
+.empty h1 { margin: 8px 0 0; font-size: 20px; font-weight: 650; }
+.empty p { margin: 0; color: var(--ink-soft); }
+.empty .btn { margin-top: 8px; }
+.empty .hint { font-size: 13px; margin-top: 12px; }
+@media (max-width: 640px) { .empty .hint { display: none; } }

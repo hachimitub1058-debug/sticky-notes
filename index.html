@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ja" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'none'">
+<meta name="theme-color" content="#f6f3ee">
+<title>ふせん</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon.svg">
+<script src="js/theme-init.js"></script>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/board.css">
+<link rel="stylesheet" href="css/note.css">
+<link rel="stylesheet" href="css/toolbar.css">
+<link rel="stylesheet" href="css/drawer.css">
+</head>
+<body>
+<div id="viewport" aria-label="ふせんボード">
+  <div id="board"></div>
+</div>
+
+<div id="empty" class="empty" hidden>
+  <svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true">
+    <g transform="rotate(-6 60 60)"><rect x="22" y="26" width="64" height="64" rx="6" fill="var(--n-peach-bg)"/></g>
+    <g transform="rotate(5 60 60)"><rect x="34" y="30" width="64" height="64" rx="6" fill="var(--n-butter-bg)"/><path d="M46 52h40M46 64h40M46 76h24" stroke="var(--n-butter-fg)" stroke-opacity=".45" stroke-width="3" stroke-linecap="round"/></g>
+  </svg>
+  <h1>最初のメモを置いてみましょう</h1>
+  <p id="empty-sub">ボードのどこにでも自由に貼れます。</p>
+  <button class="btn primary" data-act="new" type="button">ふせんを追加</button>
+  <p class="hint">ヒント: <kbd>N</kbd> で新規、ヘッダ帯をつかんで移動、矢印キーでも動かせます</p>
+</div>
+
+<header id="toolbar" class="toolbar" role="toolbar" aria-label="ツールバー">
+  <button class="btn primary desk" data-act="new" type="button" title="新規 (N)">
+    <svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>新規</span>
+  </button>
+  <div class="swatches" role="radiogroup" aria-label="新規ふせんの色" id="default-colors"></div>
+  <span class="sep desk"></span>
+  <button class="btn icon" data-act="fit" type="button" title="全体を表示" aria-label="全体を表示">
+    <svg class="ic" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+  </button>
+  <button class="btn icon" data-act="trash" type="button" title="ゴミ箱" aria-label="ゴミ箱" aria-haspopup="dialog">
+    <svg class="ic" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg>
+    <span class="badge" id="trash-badge" hidden>0</span>
+  </button>
+  <button class="btn icon" data-act="menu" type="button" title="メニュー" aria-label="メニュー" aria-haspopup="menu" aria-expanded="false">
+    <svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+  </button>
+  <div id="menu" class="menu" role="menu" hidden>
+    <button role="menuitem" data-act="export" type="button">書き出し (JSON)</button>
+    <button role="menuitem" data-act="import" type="button">読み込み (JSON)</button>
+    <button role="menuitem" data-act="theme" type="button">テーマ: <span id="theme-label">自動</span></button>
+  </div>
+</header>
+
+<div id="selbar" class="selbar" role="toolbar" aria-label="選択中のふせん" hidden>
+  <div class="swatches" role="radiogroup" aria-label="色" id="sel-colors"></div>
+  <button class="btn icon" data-act="convert" type="button" title="チェックリストと切替" aria-label="チェックリストと切替">
+    <svg class="ic" viewBox="0 0 24 24"><path d="M5 7l2 2 3-3M13 7h6M5 15l2 2 3-3M13 15h6"/></svg>
+  </button>
+  <button class="btn icon danger" data-act="delete" type="button" title="削除 (Del)" aria-label="削除">
+    <svg class="ic" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>
+  </button>
+</div>
+
+<button class="fab" data-act="new" type="button" aria-label="ふせんを追加">
+  <svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+</button>
+
+<aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+  <div class="drawer-head">
+    <h2 id="drawer-title">ゴミ箱</h2>
+    <button class="btn icon" data-act="close-trash" type="button" aria-label="閉じる">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <p class="drawer-note">30日を過ぎたものは自動で削除されます。</p>
+  <ul id="trash-list" class="trash-list"></ul>
+  <p id="trash-empty" class="drawer-empty">ゴミ箱は空です</p>
+  <button class="btn" data-act="empty-trash" type="button" id="empty-trash-btn">ゴミ箱を空にする</button>
+</aside>
+<div id="scrim" class="scrim" hidden></div>
+
+<dialog id="dlg" class="dlg">
+  <form method="dialog">
+    <h2 id="dlg-title"></h2>
+    <p id="dlg-body"></p>
+    <div class="dlg-actions" id="dlg-actions"></div>
+  </form>
+</dialog>
+
+<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+<input id="file" type="file" accept="application/json,.json" hidden>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

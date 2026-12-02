@@ -1,0 +1,20 @@
+.scrim { position: fixed; inset: 0; background: rgba(0,0,0,.28); z-index: 49; animation: fade var(--t-fast) linear; }
+@keyframes fade { from { opacity: 0; } }
+.drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; width: min(360px, 100vw); z-index: 50; display: flex; flex-direction: column; gap: 8px;
+  padding: calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  background: var(--chrome-solid); border-left: 1px solid var(--chrome-border); box-shadow: var(--shadow-chrome);
+  animation: slide-in 220ms var(--ease);
+}
+@keyframes slide-in { from { transform: translateX(100%); } }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; }
+.drawer-head h2 { margin: 0; font-size: 18px; }
+.drawer-note { margin: 0; font-size: 13px; color: var(--ink-soft); }
+.drawer-empty { margin: 32px 0; text-align: center; color: var(--ink-soft); }
+.trash-list { list-style: none; margin: 0; padding: 0; flex: 1; overflow-y: auto; display: grid; gap: 8px; align-content: start; }
+.trash-item { display: grid; grid-template-columns: 10px 1fr; gap: 10px; align-items: start; padding: 10px; border: 1px solid var(--chrome-border); border-radius: 12px; }
+.trash-item .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 7px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); }
+.trash-item p { margin: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+.trash-item .row { grid-column: 2; display: flex; gap: 6px; flex-wrap: wrap; }
+.trash-item .btn { min-height: 44px; padding: 0 12px; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .drawer, .scrim { animation: none; } }
