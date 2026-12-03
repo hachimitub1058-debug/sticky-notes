@@ -14,7 +14,7 @@
   --focus: #3b6fd8;
   --danger: #b3261e;
   --ok: #1f8a4c;        /* 確認済み(緑) */
-  --ok-ink: #ffffff;
+  --ok-mark: #0f6b36;   /* ✓の記号そのものの色(濃い緑) */
 
   --n-butter-bg: #ffe9a8; --n-butter-fg: #2b2620;
   --n-peach-bg:  #ffd3c2; --n-peach-fg:  #2b2620;
@@ -48,7 +48,7 @@
   --focus: #8fb0ff;
   --danger: #ffb4ab;
   --ok: #46c27a;
-  --ok-ink: #0d2a1a;
+  --ok-mark: #5ee08f;
 
   --n-butter-bg: #4d4424; --n-butter-fg: #f6ecc9;
   --n-peach-bg:  #55352a; --n-peach-fg:  #fbe3d8;

@@ -1,5 +1,5 @@
 // バージョン付きキャッシュ。更新時は CACHE を上げる(skipWaiting は自動では行わず、ユーザー操作後のみ)
-const CACHE = 'sticky-v5';
+const CACHE = 'sticky-v6';
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest', 'icons/icon.svg',
   'css/tokens.css', 'css/base.css', 'css/board.css', 'css/note.css', 'css/toolbar.css', 'css/drawer.css', 'css/tray.css', 'css/sheet.css',
