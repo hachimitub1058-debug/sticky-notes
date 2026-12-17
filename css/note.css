@@ -3,6 +3,7 @@
   position: absolute; left: 0; top: 0; width: var(--w, 180px); height: var(--h, 160px);
   transform: translate3d(var(--x), var(--y), 0);
   outline: none; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+  container-type: size;
 }
 .paper {
   position: absolute; inset: 0; overflow: hidden;
@@ -124,4 +125,18 @@
 @media (prefers-reduced-motion: reduce) {
   .note.pop, .note.leaving, .toast, .selbar, .note.checked .tip::after { animation: none; }
   .paper, .editor .item .chk::after { transition: none; }
+}
+
+/* thin notes (about one line): keep text and the check tip inside */
+@container (max-height: 64px) {
+  .pv { padding-top: 8px; padding-bottom: 8px; }
+  .tip { bottom: 24px; width: 40px; }
+  .tip::before { width: 20px; height: 20px; }
+  .note.checked .tip::after { width: 9px; height: 16px; border-width: 0 4px 4px 0; }
+  .resize { width: 24px; height: 24px; }
+  .note.clipped .more { display: none; }
+}
+@container (max-width: 100px) {
+  .pv { padding-left: 10px; padding-right: 40px; }
+  .tip { width: 36px; }
 }

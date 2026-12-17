@@ -108,7 +108,7 @@ test('resize is clamped to min/max', () => {
   const a = S.addNote(s, { x: 0, y: 0 }); s = a.state;
   assert.equal(a.note.w, 180); assert.equal(a.note.h, 160);
   s = S.resizeNote(s, a.note.id, 10, 10);
-  assert.deepEqual([s.notes[0].w, s.notes[0].h], [120, 96]);
+  assert.deepEqual([s.notes[0].w, s.notes[0].h], [80, 48]);
   s = S.resizeNote(s, a.note.id, 9999, 9999);
   assert.deepEqual([s.notes[0].w, s.notes[0].h], [640, 640]);
 });

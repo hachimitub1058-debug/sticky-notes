@@ -2,7 +2,7 @@
 export const VERSION = 2;
 export const COLORS = ['butter', 'peach', 'mint', 'sky', 'lilac'];
 export const LIMITS = { notes: 1000, text: 20000, items: 200, item: 1000, boards: 30, boardName: 30 };
-export const SIZE = { defW: 180, defH: 160, minW: 120, minH: 96, maxW: 640, maxH: 640 };
+export const SIZE = { defW: 180, defH: 160, minW: 80, minH: 48, maxW: 640, maxH: 640 };
 export const TRASH_DAYS = 30;
 
 export const uid = () =>
